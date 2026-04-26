@@ -1,0 +1,145 @@
+import streamlit as st
+import pandas as pd
+import matplotlib.pyplot as plt
+
+st.set_page_config(page_title="Spending Analyzer", layout="wide")
+
+st.title("💸 Personal Spending Dashboard")
+
+# === Upload CSV ===
+uploaded_file = st.file_uploader("Upload Cashew CSV", type=["csv"])
+
+if uploaded_file:
+    df = pd.read_csv(uploaded_file)
+    df.columns = df.columns.str.strip().str.lower()
+
+    # === CONFIG ===
+    DATE_COLUMN = "date"
+    AMOUNT_COLUMN = "amount"
+    CATEGORY_COLUMN = "category name"
+    TYPE_COLUMN = "type"
+    TITLE_COLUMN = "title"
+
+    # === CLEAN ===
+    df[DATE_COLUMN] = pd.to_datetime(df[DATE_COLUMN], errors='coerce')
+    df[AMOUNT_COLUMN] = pd.to_numeric(df[AMOUNT_COLUMN], errors='coerce')
+
+    df = df.dropna(subset=[DATE_COLUMN, AMOUNT_COLUMN])
+    
+    # Fill missing titles (often empty for Balance Corrections)
+    df[TITLE_COLUMN] = df[TITLE_COLUMN].fillna("Untitled")
+
+    # === FILTER EXPENSES ===
+    # In Cashew exports, expenses have a negative amount (the type column is often null)
+    expenses = df[df[AMOUNT_COLUMN] < 0].copy()
+    
+    expenses = expenses[~expenses[CATEGORY_COLUMN].str.lower().str.contains("transfer", na=False)]
+    expenses[AMOUNT_COLUMN] = expenses[AMOUNT_COLUMN].abs()
+
+    # === EARNINGS INPUT ===
+    st.subheader("💰 Income")
+    total_earnings = st.number_input("Enter your total earnings (₹)", min_value=0.0, step=1000.0)
+
+    # === METRICS ===
+    total_spend = expenses[AMOUNT_COLUMN].sum()
+    total_transactions = len(expenses)
+
+    col1, col2, col3 = st.columns(3)
+    col1.metric("Total Earnings", f"₹{total_earnings:.2f}")
+    col2.metric("Total Spend", f"₹{total_spend:.2f}")
+    col3.metric("Transactions", total_transactions)
+
+    # === CATEGORY BREAKDOWN ===
+    st.subheader("📊 Category Breakdown")
+
+    category_summary = (
+        expenses.groupby(CATEGORY_COLUMN)[AMOUNT_COLUMN]
+        .sum()
+        .sort_values(ascending=False)
+    )
+
+    fig1, ax1 = plt.subplots()
+    category_summary.plot(kind="pie", autopct='%1.1f%%', ax=ax1)
+    ax1.set_ylabel("")
+    st.pyplot(fig1)
+
+    # === DAILY TREND ===
+    st.subheader("📅 Daily Spending Trend")
+
+    daily_spend = (
+        expenses.groupby(expenses[DATE_COLUMN].dt.date)[AMOUNT_COLUMN]
+        .sum()
+    )
+
+    fig2, ax2 = plt.subplots()
+    daily_spend.plot(kind="line", marker='o', ax=ax2)
+    ax2.set_ylabel("Amount (₹)")
+    st.pyplot(fig2)
+
+    # === SPIKE DAYS ===
+    st.subheader("⚡ Spike Days (> ₹1000)")
+
+    SPIKE_THRESHOLD = 1000
+    spike_days = daily_spend[daily_spend > SPIKE_THRESHOLD]
+
+    if len(spike_days) == 0:
+        st.success("No spike days 🎯")
+    else:
+        st.warning("High spending days detected:")
+        st.dataframe(spike_days)
+
+    # === TOP TRANSACTIONS ===
+    st.subheader("🔥 Top 5 Transactions")
+
+    top_txn = expenses.sort_values(by=AMOUNT_COLUMN, ascending=False).head(5)
+    st.dataframe(top_txn[[DATE_COLUMN, TITLE_COLUMN, CATEGORY_COLUMN, AMOUNT_COLUMN]])
+
+    # === SEARCH TRANSACTIONS ===
+    st.subheader("🔍 Search Transactions")
+    search_query = st.text_input("Search by title (e.g., 'biriyani', 'tatkal', 'instamart')")
+    if search_query:
+        search_results = expenses[expenses[TITLE_COLUMN].str.contains(search_query, case=False, na=False)]
+        st.dataframe(search_results[[DATE_COLUMN, TITLE_COLUMN, CATEGORY_COLUMN, AMOUNT_COLUMN]])
+
+    lifestyle_categories = ["Dining", "Shopping", "Entertainment"]
+    lifestyle_spend = expenses[
+        expenses[CATEGORY_COLUMN].isin(lifestyle_categories)
+    ][AMOUNT_COLUMN].sum()
+
+    lifestyle_percent = (lifestyle_spend / total_spend) * 100 if total_spend else 0
+
+    # === CONSULTING ADVICE ===
+    st.subheader("💡 Financial Consulting")
+    needs_advice = st.radio("Would you like universal spending consulting advice based on your spending?", ("No", "Yes"))
+
+    if needs_advice == "Yes":
+        st.write("### 🧑‍💼 Your Universal Spending Advice")
+        
+        if total_earnings > 0:
+            savings = total_earnings - total_spend
+            savings_rate = (savings / total_earnings) * 100
+            
+            st.write(f"**Net Savings:** ₹{savings:.2f} ({savings_rate:.1f}%)")
+            
+            st.markdown("#### 1. Savings & The 50/30/20 Rule")
+            if savings_rate >= 20:
+                st.success(f"**Excellent!** You are saving {savings_rate:.1f}% of your income. The recommended minimum is 20%.")
+            elif savings_rate > 0:
+                st.warning(f"**Needs Improvement.** You are saving {savings_rate:.1f}%. Try cutting down non-essential expenses to reach a 20% savings goal.")
+            else:
+                st.error(f"**Critical:** You are spending more than you earn! Immediate budget review is highly recommended.")
+
+            st.markdown("#### 2. Lifestyle Spending Check")
+            if lifestyle_percent > 30:
+                st.error(f"Your lifestyle spending (Dining, Shopping, Entertainment) is **{lifestyle_percent:.1f}%** of your total expenses. A good rule of thumb is to keep wants under 30%. Consider reducing dining and entertainment expenses.")
+            else:
+                st.success(f"Your lifestyle spending is **{lifestyle_percent:.1f}%**, which is well-managed.")
+                
+            st.markdown("#### 3. Expense Optimization")
+            if not category_summary.empty:
+                top_category = category_summary.index[0]
+                top_cat_amt = category_summary.iloc[0]
+                st.info(f"Your highest expense category is **{top_category}** (₹{top_cat_amt:.2f}). To increase your savings, analyze these transactions first to find any recurring, unnecessary costs.")
+                
+        else:
+            st.info("⚠️ Please enter your total earnings at the top to receive a complete financial consultation.")
