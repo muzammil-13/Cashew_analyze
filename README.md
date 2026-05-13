@@ -1,25 +1,31 @@
 # Cashew Analyzer Dashboard
 
+**[🚀 Try the Live Demo!](https://cashewanalyzer.streamlit.app)**
+
 > A data-driven personal finance analytics and consulting dashboard built using Python and Streamlit. It automates the ingestion, transformation, and insight generation of your Cashew app CSV exports, acting like your personal financial advisor.
 
-## Features
+<img src="docs/Analyzer-Dashboard.png" alt="Cashew Analyzer Dashboard Screenshot" width="800">
 
-* **Automated Data Processing:** Seamlessly ingests Cashew CSV exports, standardizing columns and automatically detecting expenses.
-* **Financial Overview:** View top-level metrics comparing your Total Earnings against Total Spend.
-* **Interactive Visualizations:** Analyze your spending with category breakdown pie charts and daily spending trend line charts.
-* **Anomaly Detection:** Automatically flags "Spike Days" where spending exceeds ₹1,000.
-* **Transaction Search & Details:** Easily search through transaction titles and view your top 5 highest transactions.
-* **Personal Financial Consulting:** Get automated, custom advice based on your spending habits:
-  * *Savings Rate Analysis:* Compares your net savings against the 50/30/20 rule.
-  * *Lifestyle Spending Check:* Monitors non-essential spending (Dining, Shopping, Entertainment).
-  * *Expense Optimization:* Identifies top spending categories for potential cutbacks.
+## What it does
+
+* **Automated Financial Overview:** Seamlessly ingests Cashew CSV exports to provide top-level metrics comparing your earnings and spending.  
+  <img src="docs/overview.jpg" alt="Financial Overview Screenshot" width="250">
+
+* **Interactive Visualizations:** Analyze your spending patterns through category breakdown pie charts and daily spending trend lines.  
+  <img src="docs/visualizations.jpg" alt="Visualizations Screenshot" width="250">
+
+* **Transaction Analysis & Search:** Automatically flags "Spike Days" (> ₹1000), lists Top 5 highest transactions, and features a live search for specific transaction titles.  
+  <img src="docs/transactions.jpg" alt="Transaction Analysis Screenshot" width="250">
+
+* **Personal Financial Consulting:** Get automated, custom advice based on your spending habits, comparing your net savings against the 50/30/20 rule, and monitoring non-essential lifestyle spending.  
+  <img src="docs/consulting.jpg" alt="Financial Consulting Screenshot" width="250">
 
 ## Getting Started
 
 1. Ensure you have Python installed.
 2. Install the required dependencies:
    ```bash
-   pip install streamlit pandas matplotlib
+   pip install -r requirements.txt
    ```
 3. Run the application:
    ```bash

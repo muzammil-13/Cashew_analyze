@@ -6,9 +6,11 @@ DATE_COLUMN = "date"
 AMOUNT_COLUMN = "amount"
 CATEGORY_COLUMN = "category name"
 TYPE_COLUMN = "type"
+TITLE_COLUMN = "title"
 
 # === LOAD DATA ===
 df = pd.read_csv(FILE_PATH)
+df.columns = df.columns.str.strip().str.lower()
 
 # === CLEAN DATA ===
 df[DATE_COLUMN] = pd.to_datetime(df[DATE_COLUMN], errors='coerce')
@@ -16,9 +18,11 @@ df[AMOUNT_COLUMN] = pd.to_numeric(df[AMOUNT_COLUMN], errors='coerce')
 
 # Drop invalid rows
 df = df.dropna(subset=[DATE_COLUMN, AMOUNT_COLUMN])
+df[TITLE_COLUMN] = df[TITLE_COLUMN].fillna("Untitled")
 
-# === FILTER ONLY EXPENSES ===
-expenses = df[df[TYPE_COLUMN].str.lower() == "expense"]
+# === FILTER EXPENSES ===
+# In Cashew exports, expenses have a negative amount (the type column is often null)
+expenses = df[df[AMOUNT_COLUMN] < 0].copy()
 
 # Remove transfers if misclassified
 expenses = expenses[~expenses[CATEGORY_COLUMN].str.lower().str.contains("transfer", na=False)]
@@ -71,7 +75,7 @@ else:
         print(f"- {date}: ₹{amt:.2f}")
 
 print("\n🔥 Top 5 Transactions:")
-print(top_transactions[[DATE_COLUMN, CATEGORY_COLUMN, AMOUNT_COLUMN]])
+print(top_transactions[[DATE_COLUMN, TITLE_COLUMN, CATEGORY_COLUMN, AMOUNT_COLUMN]])
 
 # === INSIGHTS ===
 print("\n🧠 Insights:")

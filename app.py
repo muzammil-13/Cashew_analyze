@@ -6,19 +6,17 @@ st.set_page_config(page_title="Spending Analyzer", layout="wide")
 
 st.title("💸 Personal Spending Dashboard")
 
-# === Upload CSV ===
-uploaded_file = st.file_uploader("Upload Cashew CSV", type=["csv"])
+# === CONFIG ===
+DATE_COLUMN = "date"
+AMOUNT_COLUMN = "amount"
+CATEGORY_COLUMN = "category name"
+TYPE_COLUMN = "type"
+TITLE_COLUMN = "title"
 
-if uploaded_file:
-    df = pd.read_csv(uploaded_file)
+@st.cache_data
+def load_and_clean_data(file):
+    df = pd.read_csv(file)
     df.columns = df.columns.str.strip().str.lower()
-
-    # === CONFIG ===
-    DATE_COLUMN = "date"
-    AMOUNT_COLUMN = "amount"
-    CATEGORY_COLUMN = "category name"
-    TYPE_COLUMN = "type"
-    TITLE_COLUMN = "title"
 
     # === CLEAN ===
     df[DATE_COLUMN] = pd.to_datetime(df[DATE_COLUMN], errors='coerce')
@@ -35,6 +33,14 @@ if uploaded_file:
     
     expenses = expenses[~expenses[CATEGORY_COLUMN].str.lower().str.contains("transfer", na=False)]
     expenses[AMOUNT_COLUMN] = expenses[AMOUNT_COLUMN].abs()
+    
+    return expenses
+
+# === Upload CSV ===
+uploaded_file = st.file_uploader("Upload Cashew CSV", type=["csv"])
+
+if uploaded_file:
+    expenses = load_and_clean_data(uploaded_file)
 
     # === EARNINGS INPUT ===
     st.subheader("💰 Income")
