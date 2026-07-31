@@ -10,7 +10,7 @@ st.title("💸 Personal Spending Dashboard")
 DATE_COLUMN = "date"
 AMOUNT_COLUMN = "amount"
 CATEGORY_COLUMN = "category name"
-TYPE_COLUMN = "type"
+INCOME_COLUMN = "income"
 TITLE_COLUMN = "title"
 
 @st.cache_data
@@ -19,32 +19,55 @@ def load_and_clean_data(file):
     df.columns = df.columns.str.strip().str.lower()
 
     # === CLEAN ===
-    df[DATE_COLUMN] = pd.to_datetime(df[DATE_COLUMN], errors='coerce')
-    df[AMOUNT_COLUMN] = pd.to_numeric(df[AMOUNT_COLUMN], errors='coerce')
-
-    df = df.dropna(subset=[DATE_COLUMN, AMOUNT_COLUMN])
-    
     # Fill missing titles (often empty for Balance Corrections)
     df[TITLE_COLUMN] = df[TITLE_COLUMN].fillna("Untitled")
 
-    # === FILTER EXPENSES ===
-    # In Cashew exports, expenses have a negative amount (the type column is often null)
-    expenses = df[df[AMOUNT_COLUMN] < 0].copy()
-    
-    expenses = expenses[~expenses[CATEGORY_COLUMN].str.lower().str.contains("transfer", na=False)]
-    expenses[AMOUNT_COLUMN] = expenses[AMOUNT_COLUMN].abs()
-    
-    return expenses
+    df[DATE_COLUMN] = pd.to_datetime(df[DATE_COLUMN], errors='coerce')
+    df[AMOUNT_COLUMN] = pd.to_numeric(df[AMOUNT_COLUMN], errors='coerce')
+    return df
 
 # === Upload CSV ===
 uploaded_file = st.file_uploader("Upload Cashew CSV", type=["csv"])
 
 if uploaded_file:
-    expenses = load_and_clean_data(uploaded_file)
+    all_transactions = load_and_clean_data(uploaded_file)
+    initial_row_count = len(all_transactions)
+    all_transactions = all_transactions.dropna(subset=[DATE_COLUMN, AMOUNT_COLUMN])
+    dropped_rows = initial_row_count - len(all_transactions)
+
+    if dropped_rows > 0:
+        st.warning(f"Skipped {dropped_rows} rows with invalid date or amount.")
+
+    # Define synthetic categories to exclude from expenses and income
+    synthetic_categories = ["transfer", "balance correction"]
+    exclude_pattern = '|'.join(synthetic_categories)
+
+    # --- Filter for Expenses ---
+    # Expenses are negative amounts, excluding synthetic categories.
+    expenses = all_transactions[
+        (all_transactions[AMOUNT_COLUMN] < 0) &
+        (~all_transactions[CATEGORY_COLUMN].str.lower().str.contains(exclude_pattern, na=False, regex=True))
+    ].copy()
+    expenses[AMOUNT_COLUMN] = expenses[AMOUNT_COLUMN].abs()
+
+    # --- Calculate Income ---
+    # Income is positive amounts where income=True, excluding synthetic categories.
+    income_df = all_transactions[
+        (all_transactions[AMOUNT_COLUMN] > 0) &
+        (all_transactions[INCOME_COLUMN] == True) &
+        (~all_transactions[CATEGORY_COLUMN].str.lower().str.contains(exclude_pattern, na=False, regex=True))
+    ]
+    calculated_income = income_df[AMOUNT_COLUMN].sum()
 
     # === EARNINGS INPUT ===
     st.subheader("💰 Income")
-    total_earnings = st.number_input("Enter your total earnings (₹)", min_value=0.0, step=1000.0)
+    total_earnings = st.number_input(
+        "Enter your total earnings (₹)",
+        min_value=0.0,
+        value=calculated_income,
+        step=1000.0,
+        help="Auto-calculated from your CSV. You can override this value."
+    )
 
     # === METRICS ===
     total_spend = expenses[AMOUNT_COLUMN].sum()
