@@ -1,6 +1,6 @@
 import streamlit as st
 import pandas as pd
-import matplotlib.pyplot as plt
+import altair as alt
 
 st.set_page_config(page_title="Spending Analyzer", layout="wide")
 
@@ -86,11 +86,15 @@ if uploaded_file:
         .sum()
         .sort_values(ascending=False)
     )
-
-    fig1, ax1 = plt.subplots()
-    category_summary.plot(kind="pie", autopct='%1.1f%%', ax=ax1)
-    ax1.set_ylabel("")
-    st.pyplot(fig1)
+    
+    category_summary_df = category_summary.reset_index()
+    
+    pie_chart = alt.Chart(category_summary_df).mark_arc(innerRadius=50).encode(
+        theta=alt.Theta(field=AMOUNT_COLUMN, type="quantitative", title="Amount"),
+        color=alt.Color(field=CATEGORY_COLUMN, type="nominal", title="Category"),
+        tooltip=[CATEGORY_COLUMN, alt.Tooltip(AMOUNT_COLUMN, format='~s')]
+    )
+    st.altair_chart(pie_chart, use_container_width=True)
 
     # === DAILY TREND ===
     st.subheader("📅 Daily Spending Trend")
@@ -100,10 +104,15 @@ if uploaded_file:
         .sum()
     )
 
-    fig2, ax2 = plt.subplots()
-    daily_spend.plot(kind="line", marker='o', ax=ax2)
-    ax2.set_ylabel("Amount (₹)")
-    st.pyplot(fig2)
+    daily_spend_df = daily_spend.reset_index()
+    daily_spend_df.rename(columns={'index': 'Date'}, inplace=True)
+
+    line_chart = alt.Chart(daily_spend_df).mark_line(point=True).encode(
+        x=alt.X('Date:T', title='Date'),
+        y=alt.Y(f'{AMOUNT_COLUMN}:Q', title='Amount (₹)'),
+        tooltip=['Date:T', alt.Tooltip(AMOUNT_COLUMN, format='~s')]
+    ).interactive()
+    st.altair_chart(line_chart, use_container_width=True)
 
     # === SPIKE DAYS ===
     st.subheader("⚡ Spike Days (> ₹1000)")
